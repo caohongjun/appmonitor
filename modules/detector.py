@@ -22,7 +22,7 @@ from config_simple import (
     LOG_DIR
 )
 from utils.logger import setup_logger
-from utils.data_storage import load_from_json, save_to_json, get_data_file_path
+from utils.data_storage import load_from_json, save_to_json, get_data_file_path, cleanup_old_data
 from utils.date_utils import get_today, is_valid_date
 
 
@@ -268,6 +268,7 @@ def main():
     detector = NewAppDetector(args.date)
     detector.run(force=args.force)
     update_new_apps_dates_json(detector.date)
+    cleanup_old_data(DATA_DIR, detector.date, retention_days=30)
 
 
 if __name__ == "__main__":

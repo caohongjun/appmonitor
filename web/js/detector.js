@@ -283,6 +283,11 @@ async function loadData() {
             });
         });
         availableCategories = Object.keys(categoryCounts);
+        const overallIndex = availableCategories.indexOf('总体');
+        if (overallIndex > 0) {
+            availableCategories.splice(overallIndex, 1);
+            availableCategories.unshift('总体');
+        }
 
         // 默认选中「游戏」；若「游戏」无数据，则随机默认一个有数据的分类
         if (availableCategories.includes('游戏')) {

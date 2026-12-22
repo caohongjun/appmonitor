@@ -23,7 +23,7 @@ from config_simple import (
 from scrapers.app_store_scraper import AppStoreScraper
 from scrapers.google_play_scraper import GooglePlayScraper, GOOGLE_PLAY_AVAILABLE
 from utils.logger import setup_logger
-from utils.data_storage import save_to_json, get_data_file_path
+from utils.data_storage import save_to_json, get_data_file_path, cleanup_old_data
 from utils.date_utils import get_today, is_valid_date
 
 
@@ -345,8 +345,9 @@ def main():
         print(f"错误: 以下国家/平台所有分类均爬取失败: {', '.join(failed_items)}")
         sys.exit(1)
 
-    # 更新dates.json
+    # 更新dates.json并自动清理30天前的历史数据
     update_dates_json(target_date)
+    cleanup_old_data(DATA_DIR, target_date, retention_days=30)
 
 
 if __name__ == "__main__":
