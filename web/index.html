@@ -3,37 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>App 榜单监控 Agent</title>
+    <title>App 榜单监控</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <div class="container">
+    <div class="container home-container">
         <header>
-            <h1>📱 App Store & Google Play 榜单监控 Agent</h1>
-            <p class="subtitle">自动化应用商店榜单监控与分析系统</p>
+            <h1>📱 App Store & Google Play 榜单监控</h1>
+            <p class="subtitle">美 / 日 / 韩双端应用商店榜单与本年新产品追踪</p>
         </header>
 
-        <main>
-            <div class="modules-grid">
+        <main class="home-main">
+            <div class="modules-grid modules-grid-two">
                 <!-- 模块1：榜单数据 -->
                 <div class="module-card">
                     <div class="module-header">
                         <span class="module-icon">📦</span>
-                        <h2>模块1：榜单数据爬取</h2>
+                        <h2>榜单数据</h2>
                     </div>
-                    <p class="module-desc">查看每日爬取的应用商店榜单数据，支持 App Store 和 Google Play 共10个分类。</p>
+                    <p class="module-desc">按日期查看 App Store 与 Google Play 每日免费榜，支持美、日、韩切换，涵盖总体榜及全部分类。</p>
                     <div class="module-stats">
                         <div class="stat">
                             <span class="stat-label">最新日期</span>
                             <span class="stat-value" id="module1-date">加载中...</span>
                         </div>
                         <div class="stat">
-                            <span class="stat-label">平台</span>
-                            <span class="stat-value">2个</span>
+                            <span class="stat-label">覆盖国家</span>
+                            <span class="stat-value">美 / 日 / 韩</span>
                         </div>
                         <div class="stat">
-                            <span class="stat-label">分类</span>
-                            <span class="stat-value">10个</span>
+                            <span class="stat-label">覆盖商店</span>
+                            <span class="stat-value">双端</span>
                         </div>
                     </div>
                     <button class="btn btn-primary" onclick="checkAndGoToScraper()">查看榜单数据 →</button>
@@ -43,9 +43,9 @@
                 <div class="module-card">
                     <div class="module-header">
                         <span class="module-icon">🔍</span>
-                        <h2>模块2：新产品识别</h2>
+                        <h2>新产品识别</h2>
                     </div>
-                    <p class="module-desc">按国家和商店汇总全部分类榜单，自动筛选本年上架的新产品，按上架时间倒序展示。</p>
+                    <p class="module-desc">基于当日全部分类榜单筛选本年上架的新产品，支持按国家、商店与有数据分类筛选及多维排序。</p>
                     <div class="module-stats">
                         <div class="stat">
                             <span class="stat-label">最新日期</span>
@@ -56,72 +56,17 @@
                             <span class="stat-value">本年上架</span>
                         </div>
                         <div class="stat">
-                            <span class="stat-label">去重机制</span>
-                            <span class="stat-value">分类合并</span>
+                            <span class="stat-label">默认排序</span>
+                            <span class="stat-value">上架倒序</span>
                         </div>
                     </div>
                     <button class="btn btn-primary" onclick="checkAndRunDetector()">查看新产品 →</button>
                 </div>
             </div>
-
-            <!-- 快速统计 -->
-            <div class="quick-stats">
-                <h3>📊 快速统计</h3>
-                <div class="stats-grid">
-                    <div class="stat-box">
-                        <div class="stat-number" id="total-dates">0</div>
-                        <div class="stat-label">数据天数</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-number" id="total-apps">0</div>
-                        <div class="stat-label">总应用数</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-number" id="new-apps">0</div>
-                        <div class="stat-label">本年新产品</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 使用指南 -->
-            <div class="guide-section">
-                <h3>🚀 快速开始</h3>
-                <div class="guide-steps">
-                    <div class="step">
-                        <div class="step-number">1</div>
-                        <div class="step-content">
-                            <h4>启动Web服务</h4>
-                            <code>bash scripts/start_web.sh</code>
-                        </div>
-                    </div>
-                    <div class="step">
-                        <div class="step-number">2</div>
-                        <div class="step-content">
-                            <h4>模块1-爬取数据</h4>
-                            <code>python modules/scraper.py</code>
-                        </div>
-                    </div>
-                    <div class="step">
-                        <div class="step-number">3</div>
-                        <div class="step-content">
-                            <h4>模块2-检测新品</h4>
-                            <code>python modules/detector.py</code>
-                        </div>
-                    </div>
-                    <div class="step">
-                        <div class="step-number">4</div>
-                        <div class="step-content">
-                            <h4>模块3-AI分析</h4>
-                            <code>python modules/analyzer.py</code>
-                        </div>
-                    </div>
-                </div>
-            </div>
         </main>
 
         <footer>
-            <p>App Store & Google Play 榜单监控 Agent |
-            <a href="https://github.com/您的用户名/appmonitor" target="_blank">GitHub</a></p>
+            <p>App Store & Google Play 榜单监控</p>
         </footer>
     </div>
 

@@ -44,6 +44,15 @@ main {
     padding: 40px;
 }
 
+/* 首页简洁居中布局 */
+.home-container {
+    max-width: 1080px;
+}
+
+.home-main {
+    padding: 48px 40px;
+}
+
 /* 模块卡片网格 */
 .modules-grid {
     display: grid;
@@ -52,12 +61,30 @@ main {
     margin-bottom: 50px;
 }
 
+.modules-grid-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+    margin-bottom: 0;
+}
+
+@media (max-width: 768px) {
+    .modules-grid-two {
+        grid-template-columns: 1fr;
+    }
+}
+
 .module-card {
+    display: flex;
+    flex-direction: column;
     background: white;
     border: 2px solid #e5e7eb;
     border-radius: 15px;
-    padding: 30px;
+    padding: 32px;
     transition: all 0.3s;
+}
+
+.module-card .module-desc {
+    flex: 1;
 }
 
 .module-card .btn {
