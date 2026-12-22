@@ -298,7 +298,7 @@ function renderApps() {
                             <td>${app.release_date || '-'}</td>
                             <td>${app.rating ? app.rating.toFixed(1) + ' ⭐' : '-'}</td>
                             <td>${app.rating_count ? app.rating_count.toLocaleString() : '-'}</td>
-                            <td><a href="${app.store_url}" target="_blank">查看</a></td>
+                            <td><a href="${cleanStoreUrl(app.store_url)}" target="_blank">查看</a></td>
                         </tr>
                     `).join('')}
                 </tbody>

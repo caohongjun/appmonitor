@@ -131,3 +131,16 @@ async function copyAppName(name) {
         showToast('复制失败，请手动复制', 'error');
     }
 }
+
+// 清理 Google Play 应用链接中的 hl、gl 参数
+function cleanStoreUrl(url) {
+    if (!url || !url.includes('play.google.com/store/apps/details')) return url || '';
+    try {
+        const parsed = new URL(url);
+        parsed.searchParams.delete('hl');
+        parsed.searchParams.delete('gl');
+        return parsed.toString();
+    } catch (e) {
+        return url.replace(/[&?](hl|gl)=[^&]*/g, '');
+    }
+}

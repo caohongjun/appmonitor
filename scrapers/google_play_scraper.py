@@ -14,6 +14,7 @@ import shutil
 import subprocess
 from typing import List, Dict, Optional
 from datetime import datetime
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 import logging
 
 # Node 脚本路径（项目根目录下的 scrapers/gplay_node.mjs）
@@ -149,7 +150,8 @@ class GooglePlayScraper:
             name = app_data.get("title", "")
             developer = app_data.get("developer", "")
             icon_url = app_data.get("icon", "")
-            store_url = app_data.get("url", "") or f"https://play.google.com/store/apps/details?id={app_id}"
+            raw_url = app_data.get("url", "") or f"https://play.google.com/store/apps/details?id={app_id}"
+            store_url = self._clean_store_url(raw_url)
 
             # 评分与评价数（fullDetail=true 时返回 ratings/score）
             rating = app_data.get("scoreText")
@@ -186,6 +188,14 @@ class GooglePlayScraper:
         except Exception as e:
             self.logger.error(f"解析应用数据失败: {e}")
             return None
+
+    def _clean_store_url(self, url: str) -> str:
+        """移除 Google Play 链接中的 hl、gl 参数"""
+        if not url or "play.google.com/store/apps/details" not in url:
+            return url
+        parts = urlsplit(url)
+        filtered_query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in ("hl", "gl")]
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered_query), parts.fragment))
 
     def _format_release_date(self, date_str: str) -> str:
         """

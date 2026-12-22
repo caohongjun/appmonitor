@@ -430,7 +430,7 @@ function renderDetectorTable(platformName, countryName, targetYear) {
                             <td>${app.rating ? Number(app.rating).toFixed(1) + ' ⭐' : '-'}</td>
                             <td>${app.rating_count ? Number(app.rating_count).toLocaleString() : '-'}</td>
                             <td>
-                                <a href="${app.store_url}" target="_blank" style="color: #667eea;">
+                                <a href="${cleanStoreUrl(app.store_url)}" target="_blank" style="color: #667eea;">
                                     查看
                                 </a>
                             </td>
