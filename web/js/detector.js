@@ -55,21 +55,36 @@ async function init() {
     loadData();
 }
 
-// 获取有新产品数据的日期
+// 榜单分类文件名，与当天 raw 目录中的文件对应
+const rankingCategories = {
+    'app_store': [
+        'overall', 'health_fitness', 'social', 'lifestyle', 'games', 'education',
+        'productivity', 'utilities', 'entertainment', 'photo_video', 'travel',
+        'graphics_design', 'books', 'shopping', 'business', 'sports', 'weather',
+        'news', 'music'
+    ],
+    'google_play': [
+        'overall', 'tools', 'health_fitness', 'travel_local', 'social', 'productivity',
+        'lifestyle', 'games', 'entertainment', 'dating', 'personalization', 'shopping',
+        'events', 'family', 'house_home', 'comics', 'beauty', 'business', 'photography',
+        'video_players', 'books_reference', 'sports', 'weather', 'medical', 'art_design',
+        'music_audio', 'parenting'
+    ]
+};
+
+// 获取有榜单数据的日期（新产品从当天榜单筛选，日期与榜单一致）
 async function getNewAppsDate() {
     const dates = [];
 
     try {
-        // 优先尝试从 dates.json 读取（适用于 GitHub Pages）
-        const datesResponse = await fetch('../data/new_apps/dates.json');
+        const datesResponse = await fetch('../data/raw/dates.json');
         if (datesResponse.ok) {
             const datesData = await datesResponse.json();
             dates.push(...(datesData.dates || []));
             return dates;
         }
 
-        // 如果 dates.json 不存在，尝试使用 API 获取（适用于本地开发服务器）
-        const response = await fetch('/api/detector/dates');
+        const response = await fetch('/api/dates');
         if (response.ok) {
             const data = await response.json();
             dates.push(...(data.dates || []));
@@ -79,6 +94,16 @@ async function getNewAppsDate() {
     }
 
     return dates;
+}
+
+async function loadRankingFile(url) {
+    try {
+        const response = await fetch(url);
+        if (!response.ok) return null;
+        return await response.json();
+    } catch (e) {
+        return null;
+    }
 }
 
 // 渲染日期列表
@@ -141,48 +166,59 @@ function normalizeYearApps(apps, targetYear) {
     });
 }
 
-// 加载数据 - 按当前平台和国家筛选本年上架产品
+// 加载数据：读取当天该国家、该商店的全部分类榜单，筛出本年上架产品
 async function loadData() {
     const content = document.getElementById('dataContent');
     content.innerHTML = '<div class="loading">加载中...</div>';
 
+    const platformName = platformNames[currentPlatform];
+    const countryName = countryNames[currentCountry] || currentCountry;
+    const targetYear = currentDate.slice(0, 4);
+
+    const currentDateEl = document.getElementById('currentDate');
+    const yearScopeEl = document.getElementById('yearScope');
+    if (currentDateEl) {
+        currentDateEl.textContent = `日期: ${formatDate(currentDate)}`;
+    }
+    if (yearScopeEl) {
+        yearScopeEl.textContent = `筛选: ${targetYear}年上架`;
+    }
+
     try {
-        const data = await loadJSON(`../data/new_apps/${currentDate}.json`);
+        const countryPrefix = currentCountry === 'us' ? '' : `${currentCountry}/`;
+        const categories = rankingCategories[currentPlatform] || [];
+        const files = await Promise.all(categories.map(category =>
+            loadRankingFile(`../data/raw/${currentDate}/${countryPrefix}${currentPlatform}/${category}.json`)
+        ));
 
-        if (!data || !data.new_apps) {
-            content.innerHTML = '<p style="color: #6b7280; padding: 40px; text-align: center;">该日期暂无新产品数据</p>';
+        const loaded = files.filter(data => data && Array.isArray(data.apps));
+        if (loaded.length === 0) {
+            allNewApps = [];
+            filteredApps = [];
+            content.innerHTML = `<p style="color: #6b7280; padding: 40px; text-align: center;">该日期暂无 ${platformName} · ${countryName} 的榜单数据</p>`;
             return;
         }
 
-        const targetYear = data.year || (data.date || currentDate).slice(0, 4);
+        const apps = [];
+        loaded.forEach(data => {
+            data.apps.forEach(app => {
+                apps.push({
+                    ...app,
+                    platform: app.platform || platformName,
+                    country: currentCountry,
+                    category: app.category || data.category || ''
+                });
+            });
+        });
 
-        // 更新顶部日期与年份口径信息
-        const currentDateEl = document.getElementById('currentDate');
-        const yearScopeEl = document.getElementById('yearScope');
-        if (currentDateEl) {
-            currentDateEl.textContent = `日期: ${formatDate(data.date || currentDate)}`;
-        }
-        if (yearScopeEl) {
-            yearScopeEl.textContent = `筛选: ${targetYear}年上架`;
-        }
+        allNewApps = normalizeYearApps(apps, targetYear);
+        filteredApps = allNewApps.slice();
 
-        // 若是旧格式数据（无 year 字段），兼容做本年筛选与合并去重
-        allNewApps = data.year ? data.new_apps : normalizeYearApps(data.new_apps, targetYear);
-
-        if (allNewApps.length === 0) {
-            content.innerHTML = `<p style="color: #6b7280; padding: 40px; text-align: center;">🎉 该日期暂无 ${targetYear} 年上架的新产品</p>`;
+        if (filteredApps.length === 0) {
+            content.innerHTML = `<p style="color: #6b7280; padding: 40px; text-align: center;">🎉 ${platformName} · ${countryName} 暂无 ${targetYear} 年上架的新产品</p>`;
             return;
         }
 
-        const platformName = platformNames[currentPlatform];
-        const countryName = countryNames[currentCountry] || currentCountry;
-
-        filteredApps = allNewApps.filter(app =>
-            app.platform === platformName &&
-            (app.country || 'us') === currentCountry
-        );
-
-        // 默认按上架时间倒序排列
         currentSort = { column: 'release_date', order: 'desc' };
         applyDetectorSort();
         renderDetectorTable(platformName, countryName, targetYear);
