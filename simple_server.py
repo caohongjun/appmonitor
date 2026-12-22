@@ -24,11 +24,6 @@ class MyHandler(SimpleHTTPRequestHandler):
         """处理POST请求（API接口）"""
         parsed_path = urlparse(self.path)
 
-        # API: 触发分析
-        if parsed_path.path == '/api/analyze':
-            self.handle_analyze()
-            return
-
         # API: 触发爬取
         if parsed_path.path == '/api/scrape':
             self.handle_scrape()
@@ -68,14 +63,9 @@ class MyHandler(SimpleHTTPRequestHandler):
             self.handle_get_dates()
             return
 
-        # API: 获取实际存在的新上榜产品日期列表
+        # API: 获取实际存在的新产品日期列表
         if parsed_path.path == '/api/detector/dates':
             self.handle_get_new_apps_dates()
-            return
-
-        # API: 获取分析结果
-        if parsed_path.path.startswith('/api/analysis/'):
-            self.handle_get_analysis(parsed_path)
             return
 
         # 默认使用父类处理（静态文件）
@@ -475,22 +465,9 @@ def run_server(port=8000):
     print("功能：")
     print("  - 静态文件服务（web目录和data目录）")
     print("  - API接口：")
-    print("    POST /api/analyze - 触发AI分析")
     print("    POST /api/scrape - 触发榜单爬取")
-    print("    POST /api/detect - 触发新上榜检测")
-    print("    GET  /api/analysis/<app_id> - 获取分析结果")
+    print("    POST /api/detect - 触发新产品识别")
     print("    GET  /health - 健康检查")
-    print("=" * 60)
-
-    # 检查环境变量
-    api_key = os.environ.get('ANTHROPIC_API_KEY')
-    if api_key:
-        print(f"✓ ANTHROPIC_API_KEY 已设置 (长度: {len(api_key)})")
-    else:
-        print("⚠️  警告: ANTHROPIC_API_KEY 未设置")
-        print("   AI 分析功能可能无法正常工作")
-        print("   解决方案: export ANTHROPIC_API_KEY='your-key'")
-
     print("=" * 60)
     print("按 Ctrl+C 停止服务器")
     print("")

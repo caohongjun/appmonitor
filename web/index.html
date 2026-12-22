@@ -39,52 +39,28 @@
                     <button class="btn btn-primary" onclick="checkAndGoToScraper()">查看榜单数据 →</button>
                 </div>
 
-                <!-- 模块2：新上榜产品 -->
+                <!-- 模块2：新产品识别 -->
                 <div class="module-card">
                     <div class="module-header">
                         <span class="module-icon">🔍</span>
-                        <h2>模块2：新上榜产品识别</h2>
+                        <h2>模块2：新产品识别</h2>
                     </div>
-                    <p class="module-desc">自动对比每日榜单变化，识别新上榜的产品，为深度分析做准备。</p>
+                    <p class="module-desc">按国家和商店汇总全部分类榜单，自动筛选本年上架的新产品，按上架时间倒序展示。</p>
                     <div class="module-stats">
                         <div class="stat">
                             <span class="stat-label">最新日期</span>
                             <span class="stat-value" id="module2-date">加载中...</span>
                         </div>
                         <div class="stat">
-                            <span class="stat-label">对比逻辑</span>
-                            <span class="stat-value">智能回溯</span>
+                            <span class="stat-label">筛选口径</span>
+                            <span class="stat-value">本年上架</span>
                         </div>
                         <div class="stat">
                             <span class="stat-label">去重机制</span>
-                            <span class="stat-value">已实现</span>
+                            <span class="stat-value">分类合并</span>
                         </div>
                     </div>
-                    <button class="btn btn-primary" onclick="checkAndRunDetector()">查看新上榜产品 →</button>
-                </div>
-
-                <!-- 模块3：AI分析 -->
-                <div class="module-card">
-                    <div class="module-header">
-                        <span class="module-icon">🤖</span>
-                        <h2>模块3：AI智能分析</h2>
-                    </div>
-                    <p class="module-desc">点击新上榜产品名称加入分析队列，使用AI进行深度分析。</p>
-                    <div class="module-stats">
-                        <div class="stat">
-                            <span class="stat-label">最新日期</span>
-                            <span class="stat-value" id="module3-date">加载中...</span>
-                        </div>
-                        <div class="stat">
-                            <span class="stat-label">分析维度</span>
-                            <span class="stat-value">5个</span>
-                        </div>
-                        <div class="stat">
-                            <span class="stat-label">AI模型</span>
-                            <span class="stat-value">Claude</span>
-                        </div>
-                    </div>
-                    <a href="analyzer.html" class="btn btn-primary">查看分析队列 →</a>
+                    <button class="btn btn-primary" onclick="checkAndRunDetector()">查看新产品 →</button>
                 </div>
             </div>
 
@@ -102,11 +78,7 @@
                     </div>
                     <div class="stat-box">
                         <div class="stat-number" id="new-apps">0</div>
-                        <div class="stat-label">新上榜产品</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-number" id="analyzed-apps">0</div>
-                        <div class="stat-label">已分析产品</div>
+                        <div class="stat-label">本年新产品</div>
                     </div>
                 </div>
             </div>

@@ -49,7 +49,7 @@ def load_from_json(file_path: str) -> Dict:
         return {}
 
 
-def get_data_file_path(date_str: str, platform: str, category: str, base_dir: str) -> str:
+def get_data_file_path(date_str: str, platform: str, category: str, base_dir: str, country: str = "us") -> str:
     """
     获取数据文件路径
 
@@ -58,8 +58,11 @@ def get_data_file_path(date_str: str, platform: str, category: str, base_dir: st
         platform: 平台（app_store / google_play）
         category: 分类
         base_dir: 基础目录
+        country: 国家代码（us / jp / kr），默认 us（兼容历史路径）
 
     Returns:
         str: 文件路径
     """
-    return os.path.join(base_dir, "raw", date_str, platform, f"{category}.json")
+    if not country or country == "us":
+        return os.path.join(base_dir, "raw", date_str, platform, f"{category}.json")
+    return os.path.join(base_dir, "raw", date_str, country, platform, f"{category}.json")

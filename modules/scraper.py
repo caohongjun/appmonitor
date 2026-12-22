@@ -14,6 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config_simple import (
     APP_STORE_CATEGORIES,
     GOOGLE_PLAY_CATEGORIES,
+    COUNTRIES,
+    DEFAULT_COUNTRY,
     SCRAPER_CONFIG,
     DATA_DIR,
     LOG_DIR
@@ -28,14 +30,17 @@ from utils.date_utils import get_today, is_valid_date
 class RankingMonitorScraper:
     """榜单监控爬虫主类"""
 
-    def __init__(self, date_str=None):
+    def __init__(self, date_str=None, country=DEFAULT_COUNTRY):
         """
         初始化爬虫
 
         Args:
             date_str: 日期字符串（YYYY-MM-DD），默认今天
+            country: 国家代码（us / jp / kr），默认 us
         """
         self.date = date_str or get_today()
+        self.country = country or DEFAULT_COUNTRY
+        self.country_name = COUNTRIES.get(self.country, {}).get("name_cn", self.country)
         self.logger = setup_logger(
             "scraper",
             os.path.join(LOG_DIR, "scraper.log")
@@ -44,7 +49,7 @@ class RankingMonitorScraper:
         # 初始化爬虫实例
         app_store_config = SCRAPER_CONFIG["app_store"]
         self.app_store_scraper = AppStoreScraper(
-            country=app_store_config["country"],
+            country=self.country,
             limit=app_store_config["limit"],
             delay=app_store_config["delay"],
             timeout=SCRAPER_CONFIG["timeout"],
@@ -54,7 +59,7 @@ class RankingMonitorScraper:
         if GOOGLE_PLAY_AVAILABLE:
             google_play_config = SCRAPER_CONFIG["google_play"]
             self.google_play_scraper = GooglePlayScraper(
-                country=google_play_config["country"],
+                country=self.country,
                 collection=google_play_config["collection"],
                 limit=google_play_config["limit"],
                 delay=google_play_config["delay"],
@@ -100,6 +105,7 @@ class RankingMonitorScraper:
                     # 保存数据
                     data = {
                         "date": self.date,
+                        "country": self.country,
                         "platform": "App Store",
                         "category": category_name,
                         "category_key": category_key,
@@ -108,7 +114,7 @@ class RankingMonitorScraper:
                     }
 
                     file_path = get_data_file_path(
-                        self.date, "app_store", category_key, DATA_DIR
+                        self.date, "app_store", category_key, DATA_DIR, country=self.country
                     )
 
                     if save_to_json(data, file_path):
@@ -168,6 +174,7 @@ class RankingMonitorScraper:
                     # 保存数据
                     data = {
                         "date": self.date,
+                        "country": self.country,
                         "platform": "Google Play",
                         "category": category_name,
                         "category_key": category_key,
@@ -176,7 +183,7 @@ class RankingMonitorScraper:
                     }
 
                     file_path = get_data_file_path(
-                        self.date, "google_play", category_key, DATA_DIR
+                        self.date, "google_play", category_key, DATA_DIR, country=self.country
                     )
 
                     if save_to_json(data, file_path):
@@ -302,6 +309,14 @@ def main():
         help="指定分类（如 health_fitness）"
     )
 
+    parser.add_argument(
+        "--country",
+        type=str,
+        choices=list(COUNTRIES.keys()) + ["all"],
+        default="all",
+        help="指定国家（us / jp / kr / all），默认 all"
+    )
+
     args = parser.parse_args()
 
     # 验证日期
@@ -310,22 +325,28 @@ def main():
         print("请使用格式: YYYY-MM-DD")
         sys.exit(1)
 
-    # 处理分类参数
+    # 处理分类和国家参数
     categories = [args.category] if args.category else None
+    target_countries = list(COUNTRIES.keys()) if args.country == "all" else [args.country]
 
-    # 创建爬虫实例并执行
-    scraper = RankingMonitorScraper(args.date)
-    results = scraper.scrape_all(args.platform, categories)
+    failed_items = []
+    target_date = args.date or get_today()
 
-    # 某平台已执行但全部分类失败时，以非零退出码结束，
+    for country_code in target_countries:
+        scraper = RankingMonitorScraper(target_date, country=country_code)
+        results = scraper.scrape_all(args.platform, categories)
+        for p, ok in results.items():
+            if ok is False:
+                failed_items.append(f"{country_code}:{p}")
+
+    # 某国家某平台已执行但全部分类失败时，以非零退出码结束，
     # 便于 GitHub Actions 等环境及时发现爬取故障（避免静默失败）
-    failed_platforms = [p for p, ok in results.items() if ok is False]
-    if failed_platforms:
-        print(f"错误: 以下平台所有分类均爬取失败: {', '.join(failed_platforms)}")
+    if failed_items:
+        print(f"错误: 以下国家/平台所有分类均爬取失败: {', '.join(failed_items)}")
         sys.exit(1)
 
     # 更新dates.json
-    update_dates_json(scraper.date)
+    update_dates_json(target_date)
 
 
 if __name__ == "__main__":

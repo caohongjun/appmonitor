@@ -2,12 +2,20 @@
 
 let scraperCurrentDate = getQueryParam('date') || getTodayString();
 let scraperCurrentPlatform = 'app_store';
-let scraperCurrentCategory = 'health_fitness';
+let scraperCurrentCountry = 'us';
+let scraperCurrentCategory = 'overall';
 let scraperCurrentSort = { column: null, order: 'asc' };
 let currentApps = [];
 
+const scraperCountries = {
+    'us': '美国',
+    'jp': '日本',
+    'kr': '韩国'
+};
+
 const scraperCategories = {
     'app_store': {
+        'overall': '总体',
         'health_fitness': '健康与健身',
         'social': '社交网络',
         'lifestyle': '生活方式',
@@ -28,6 +36,7 @@ const scraperCategories = {
         'music': '音乐'
     },
     'google_play': {
+        'overall': '总体',
         'tools': '工具',
         'health_fitness': '健身与健康',
         'travel_local': '旅行与当地',
@@ -73,14 +82,22 @@ async function scraperInit() {
     
     renderScraperDateList(dates);
 
-    // 初始化平台Tab和分类Tab
+    // 初始化平台Tab、国家Tab和分类Tab
     updatePlatformTabs();
+    updateCountryTabs();
     updateCategoryTabs();
 
     // 平台Tab切换
-    document.querySelectorAll('.tabs:not(.category-tabs) .tab').forEach(tab => {
+    document.querySelectorAll('#platformTabs .tab').forEach(tab => {
         tab.addEventListener('click', () => {
             switchPlatform(tab.dataset.platform);
+        });
+    });
+
+    // 国家Tab切换
+    document.querySelectorAll('#countryTabs .tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            switchCountry(tab.dataset.country);
         });
     });
 
@@ -98,7 +115,8 @@ async function scraperInit() {
 // 加载数据
 async function scraperLoadData() {
     try {
-        const url = `../data/raw/${scraperCurrentDate}/${scraperCurrentPlatform}/${scraperCurrentCategory}.json`;
+        const countryPrefix = scraperCurrentCountry === 'us' ? '' : `${scraperCurrentCountry}/`;
+        const url = `../data/raw/${scraperCurrentDate}/${countryPrefix}${scraperCurrentPlatform}/${scraperCurrentCategory}.json`;
         console.log('加载数据:', url);
         const data = await loadJSON(url);
         
@@ -106,11 +124,13 @@ async function scraperLoadData() {
             currentApps = data.apps;
             renderApps();
         } else {
-            showToast('加载数据失败', 'error');
+            currentApps = [];
+            renderApps();
         }
     } catch (error) {
         console.error('加载数据失败:', error);
-        showToast('加载数据失败: ' + error.message, 'error');
+        currentApps = [];
+        renderApps();
     }
 }
 
@@ -120,6 +140,13 @@ function switchPlatform(platform) {
     scraperCurrentCategory = Object.keys(scraperCategories[scraperCurrentPlatform])[0];
     updatePlatformTabs();
     updateCategoryTabs();
+    scraperLoadData();
+}
+
+// 切换国家
+function switchCountry(country) {
+    scraperCurrentCountry = country;
+    updateCountryTabs();
     scraperLoadData();
 }
 
@@ -162,161 +189,6 @@ function formatNumber(num) {
         return (num / 1000).toFixed(1) + 'K';
     }
     return num.toString();
-}
-
-// 当前选中的应用（榜单数据）
-let selectedScraperApp = null;
-
-// 添加到分析队列
-function scraperAddToAnalysisQueue(app, status = 'pending') {
-    // 从 localStorage 读取现有队列
-    let queue = JSON.parse(localStorage.getItem('analysisQueue') || '[]');
-
-    // 检查是否已存在（根据 app_id 和 platform 判断）
-    const existingIndex = queue.findIndex(item =>
-        item.app_id === app.app_id && item.platform === app.platform
-    );
-
-    if (existingIndex === -1) {
-        // 不存在，添加新记录
-        app.added_time = new Date().toISOString();
-        app.status = status; // pending, analyzing, completed
-        queue.push(app);
-
-        // 保存到 localStorage
-        localStorage.setItem('analysisQueue', JSON.stringify(queue));
-
-        console.log('已添加到分析队列:', app.name);
-    } else {
-        // 已存在，更新状态
-        queue[existingIndex].status = status;
-        localStorage.setItem('analysisQueue', JSON.stringify(queue));
-        console.log('已更新应用状态:', app.name, status);
-    }
-}
-
-// 显示榜单应用弹窗
-function showScraperAppModal(index) {
-    if (!currentApps || !currentApps[index]) {
-        return;
-    }
-    
-    const app = currentApps[index];
-    selectedScraperApp = app;
-
-    // 填充应用信息到弹窗
-    document.getElementById('modalAppIcon').src = app.icon_url;
-    document.getElementById('modalAppIcon').alt = app.name;
-    document.getElementById('modalAppName').textContent = app.name;
-    document.getElementById('modalAppPlatform').textContent = scraperCurrentPlatform === 'app_store' ? 'App Store' : 'Google Play';
-    document.getElementById('modalAppCategory').textContent = app.category || scraperCategories[scraperCurrentPlatform][scraperCurrentCategory];
-    document.getElementById('modalAppDeveloper').textContent = app.developer || '-';
-
-    // 显示弹窗
-    const modal = document.getElementById('analysisModal');
-    modal.classList.add('show');
-
-    // 点击遮罩层关闭弹窗
-    modal.onclick = function(e) {
-        if (e.target === modal) {
-            closeScraperAppModal();
-        }
-    };
-}
-
-// 关闭榜单应用弹窗
-function closeScraperAppModal() {
-    const modal = document.getElementById('analysisModal');
-    modal.classList.remove('show');
-    selectedScraperApp = null;
-}
-
-// 加入待分析队列
-async function scraperAddToQueue() {
-    if (!selectedScraperApp) {
-        return;
-    }
-
-    // 先添加到本地队列
-    scraperAddToAnalysisQueue(selectedScraperApp, 'analyzing');
-
-    const appName = selectedScraperApp.name;
-    const appId = selectedScraperApp.app_id;
-    const platform = document.getElementById('modalAppPlatform').textContent;
-
-    closeScraperAppModal();
-    showToast(`⚡ 正在启动分析 "${appName}"...`, 'info');
-
-    try {
-        const response = await fetch('/api/analyze', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                app_id: appId,
-                platform: platform
-            })
-        });
-
-        const result = await response.json();
-
-        if (result.success) {
-            showToast(`✅ "${appName}" 已加入队列并开始分析！`, 'success');
-            setTimeout(() => {
-                window.location.href = 'analyzer.html';
-            }, 1000);
-        } else {
-            showToast(`❌ 启动分析失败: ${result.error || '未知错误'}`, 'error');
-        }
-    } catch (error) {
-        console.error('启动分析失败:', error);
-        showToast(`❌ 启动分析失败: ${error.message}`, 'error');
-    }
-}
-
-// 立即分析
-async function scraperAnalyzeNow() {
-    if (!selectedScraperApp) {
-        return;
-    }
-
-    // 先添加到本地队列
-    scraperAddToAnalysisQueue(selectedScraperApp, 'analyzing');
-
-    const appName = selectedScraperApp.name;
-    const appId = selectedScraperApp.app_id;
-    const platform = document.getElementById('modalAppPlatform').textContent;
-
-    closeScraperAppModal();
-    showToast(`⚡ 正在启动分析 "${appName}"...`, 'info');
-
-    try {
-        const response = await fetch('/api/analyze', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                app_id: appId,
-                platform: platform
-            })
-        });
-
-        const result = await response.json();
-
-        if (result.success) {
-            showToast(`✅ "${appName}" 分析已启动！`, 'success');
-            setTimeout(() => {
-                window.location.href = 'analyzer.html';
-            }, 1000);
-        } else {
-            showToast(`❌ 启动分析失败: ${result.error || '未知错误'}`, 'error');
-        }
-    } catch (error) {
-        console.error('启动分析失败:', error);
-        showToast(`❌ 启动分析失败: ${error.message}`, 'error');
-    }
 }
 
 // 表格排序
@@ -382,12 +254,13 @@ function renderApps() {
     };
 
     const platformName = scraperCurrentPlatform === 'app_store' ? 'App Store' : 'Google Play';
+    const countryName = scraperCountries[scraperCurrentCountry] || scraperCurrentCountry;
     const categoryName = scraperCategories[scraperCurrentPlatform][scraperCurrentCategory];
 
     // 使用表格格式显示应用信息
     container.innerHTML = `
         <div class="data-table">
-            <h4>${platformName} - ${categoryName} (${currentApps.length}个应用)</h4>
+            <h4>${platformName} · ${countryName} - ${categoryName} (${currentApps.length}个应用)</h4>
             <table>
                 <thead>
                     <tr>
@@ -407,7 +280,7 @@ function renderApps() {
                             <td><strong>#${app.rank}</strong></td>
                             <td><img src="${app.icon_url}" alt="${app.name}" class="app-icon" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22><rect width=%2240%22 height=%2240%22 fill=%22%23ddd%22/></svg>'"></td>
                             <td>
-                                <div class="app-name clickable" onclick="showScraperAppModal(${index})">${app.name}</div>
+                                <div class="app-name">${app.name}</div>
                             </td>
                             <td><div class="app-developer">${app.developer || '-'}</div></td>
                             <td>${app.release_date || '-'}</td>
@@ -425,8 +298,15 @@ function renderApps() {
 
 // 更新平台Tab
 function updatePlatformTabs() {
-    document.querySelectorAll('.tabs:not(.category-tabs) .tab').forEach(tab => {
+    document.querySelectorAll('#platformTabs .tab').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.platform === scraperCurrentPlatform);
+    });
+}
+
+// 更新国家Tab
+function updateCountryTabs() {
+    document.querySelectorAll('#countryTabs .tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.country === scraperCurrentCountry);
     });
 }
 

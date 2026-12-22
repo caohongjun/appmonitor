@@ -1,13 +1,15 @@
 """
-模块2：新上榜产品识别主程序
-对比今天和昨天的榜单，识别新上榜的产品
+模块2：新产品识别主程序
+从当日各国家、各商店、各分类榜单数据中筛选本年上架的新产品，
+按应用去重并合并分类（排名取最高排名），默认按上架时间倒序输出。
 """
 
 import sys
 import os
 import argparse
-from datetime import datetime, timedelta
-from typing import List, Dict, Set
+import json
+from datetime import datetime
+from typing import List, Dict
 
 # 添加项目根目录到路径
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -15,16 +17,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config_simple import (
     APP_STORE_CATEGORIES,
     GOOGLE_PLAY_CATEGORIES,
+    COUNTRIES,
     DATA_DIR,
     LOG_DIR
 )
 from utils.logger import setup_logger
-from utils.data_storage import load_from_json, save_to_json
-from utils.date_utils import get_today, get_yesterday, get_date_before, is_valid_date
+from utils.data_storage import load_from_json, save_to_json, get_data_file_path
+from utils.date_utils import get_today, is_valid_date
 
 
 class NewAppDetector:
-    """新上榜产品识别器"""
+    """新产品识别器（筛选本年上架产品）"""
 
     def __init__(self, date_str=None):
         """
@@ -34,15 +37,13 @@ class NewAppDetector:
             date_str: 日期字符串（YYYY-MM-DD），默认今天
         """
         self.date = date_str or get_today()
+        self.target_year = self.date[:4]
         self.logger = setup_logger(
             "detector",
             os.path.join(LOG_DIR, "detector.log")
         )
 
-        # 已分析产品记录文件
-        self.analyzed_apps_file = os.path.join(DATA_DIR, "analyzed_apps.json")
-
-    def load_ranking_data(self, date_str: str, platform: str, category: str) -> List[Dict]:
+    def load_ranking_data(self, date_str: str, platform: str, category: str, country: str = "us") -> List[Dict]:
         """
         加载指定日期的榜单数据
 
@@ -50,183 +51,135 @@ class NewAppDetector:
             date_str: 日期字符串
             platform: 平台（app_store / google_play）
             category: 分类key
+            country: 国家代码（us / jp / kr）
 
         Returns:
             List[Dict]: 应用列表
         """
-        file_path = os.path.join(
-            DATA_DIR, "raw", date_str, platform, f"{category}.json"
-        )
-
+        file_path = get_data_file_path(date_str, platform, category, DATA_DIR, country=country)
         data = load_from_json(file_path)
         if not data:
             return []
-
         return data.get("apps", [])
 
-    def get_app_ids(self, apps: List[Dict]) -> Set[str]:
+    def is_released_in_target_year(self, release_date: str) -> bool:
         """
-        从应用列表中提取app_id集合
+        判断上架时间是否属于本年（target_year）
 
-        Args:
-            apps: 应用列表
-
-        Returns:
-            Set[str]: app_id集合
+        支持 YYYY/MM/DD、YYYY-MM-DD 或包含 4 位年份前缀的格式。
         """
-        return {app.get("app_id") for app in apps if app.get("app_id")}
+        if not release_date or not isinstance(release_date, str):
+            return False
+        s = release_date.strip()
+        return s.startswith(f"{self.target_year}/") or s.startswith(f"{self.target_year}-")
 
-    def find_new_apps(self, today_apps: List[Dict], yesterday_apps: List[Dict]) -> List[Dict]:
+    def _merge_apps_by_id(self, apps_by_category: List[Dict], country_code: str) -> List[Dict]:
         """
-        找出新上榜的应用
-
-        Args:
-            today_apps: 今天的应用列表
-            yesterday_apps: 昨天的应用列表
-
-        Returns:
-            List[Dict]: 新上榜的应用列表
+        对同一国家、同一平台下多个分类榜单的本年上架产品按 app_id 去重：
+        - 分类合并展示（去重，具体分类在前、「总体」在后，用「、」连接）
+        - 排名取所有出现榜单中的最高排名（最小数字）
         """
-        today_ids = self.get_app_ids(today_apps)
-        yesterday_ids = self.get_app_ids(yesterday_apps)
+        merged: Dict[str, Dict] = {}
 
-        # 新上榜 = 今天有但昨天没有
-        new_ids = today_ids - yesterday_ids
+        for app in apps_by_category:
+            app_id = app.get("app_id") or app.get("name")
+            if not app_id:
+                continue
 
-        # 返回完整的应用信息
-        new_apps = [app for app in today_apps if app.get("app_id") in new_ids]
+            cat_name = app.get("category") or ""
+            rank = app.get("rank")
 
-        return new_apps
+            if app_id not in merged:
+                item = dict(app)
+                item["country"] = country_code
+                item["categories"] = [cat_name] if cat_name else []
+                merged[app_id] = item
+            else:
+                existing = merged[app_id]
+                if cat_name and cat_name not in existing["categories"]:
+                    existing["categories"].append(cat_name)
 
-    def find_compare_date(self, max_lookback_days=3) -> str:
+                # 取最高排名（数字越小排名越高）
+                if isinstance(rank, int) and rank > 0:
+                    existing_rank = existing.get("rank")
+                    if not isinstance(existing_rank, int) or existing_rank <= 0 or rank < existing_rank:
+                        existing["rank"] = rank
+
+                # 补齐可能缺失的字段
+                if not existing.get("icon_url") and app.get("icon_url"):
+                    existing["icon_url"] = app["icon_url"]
+                if not existing.get("developer") and app.get("developer"):
+                    existing["developer"] = app["developer"]
+                if (not existing.get("rating")) and app.get("rating"):
+                    existing["rating"] = app["rating"]
+                if (not existing.get("rating_count")) and app.get("rating_count"):
+                    existing["rating_count"] = app["rating_count"]
+                if not existing.get("store_url") and app.get("store_url"):
+                    existing["store_url"] = app["store_url"]
+
+        result = []
+        for item in merged.values():
+            cats = item.get("categories", [])
+            # 具体分类排前面，「总体」放后面
+            specific = [c for c in cats if c != "总体"]
+            ordered_cats = specific + (["总体"] if "总体" in cats else [])
+            item["categories"] = ordered_cats
+            item["category"] = "、".join(ordered_cats) if ordered_cats else "-"
+            result.append(item)
+
+        return result
+
+    def detect_all_platforms(self) -> Dict:
         """
-        查找可用的对比日期（向前查找最多N天）
-
-        Args:
-            max_lookback_days: 最多向前查找的天数
-
-        Returns:
-            str: 找到的日期，如果都不存在返回空字符串
-        """
-        for days in range(1, max_lookback_days + 1):
-            compare_date = get_date_before(days)
-
-            # 检查该日期是否有数据（检查一个文件即可）
-            test_file = os.path.join(
-                DATA_DIR, "raw", compare_date, "app_store", "health_fitness.json"
-            )
-
-            if os.path.exists(test_file):
-                self.logger.info(f"找到对比日期: {compare_date} (向前{days}天)")
-                return compare_date
-
-        self.logger.warning(f"未找到可用的对比日期（向前查找{max_lookback_days}天）")
-        return ""
-
-    def load_analyzed_apps(self) -> Set[str]:
-        """
-        加载已分析的产品记录
-
-        Returns:
-            Set[str]: 已分析的app_id集合
-        """
-        data = load_from_json(self.analyzed_apps_file)
-        return set(data.get("analyzed_apps", []))
-
-    def save_analyzed_apps(self, app_ids: Set[str]):
-        """
-        保存已分析的产品记录
-
-        Args:
-            app_ids: app_id集合
-        """
-        data = {
-            "analyzed_apps": list(app_ids),
-            "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "total_count": len(app_ids)
-        }
-        save_to_json(data, self.analyzed_apps_file)
-
-    def detect_all_platforms(self, compare_date: str, skip_analyzed=True) -> Dict:
-        """
-        检测所有平台的新上榜产品
-
-        Args:
-            compare_date: 对比日期
-            skip_analyzed: 是否跳过已分析的产品
-
-        Returns:
-            Dict: 检测结果
+        汇总所有国家、所有平台、所有分类榜单中本年上架的新产品
         """
         self.logger.info("=" * 60)
-        self.logger.info(f"新上榜产品识别")
-        self.logger.info(f"今天: {self.date}")
-        self.logger.info(f"对比: {compare_date}")
+        self.logger.info("新产品识别（本年上架）")
+        self.logger.info(f"数据日期: {self.date} | 目标年份: {self.target_year}")
         self.logger.info("=" * 60)
 
-        all_new_apps = []
-        analyzed_apps = self.load_analyzed_apps() if skip_analyzed else set()
+        all_new_apps: List[Dict] = []
 
-        # 检测 App Store
-        self.logger.info("检测 App Store...")
-        for category_key, category_info in APP_STORE_CATEGORIES.items():
-            category_name = category_info["name_cn"]
+        platform_configs = [
+            ("app_store", "App Store", APP_STORE_CATEGORIES),
+            ("google_play", "Google Play", GOOGLE_PLAY_CATEGORIES),
+        ]
 
-            today_apps = self.load_ranking_data(self.date, "app_store", category_key)
-            yesterday_apps = self.load_ranking_data(compare_date, "app_store", category_key)
+        for country_code, country_info in COUNTRIES.items():
+            country_name = country_info["name_cn"]
+            self.logger.info(f"--- 扫描国家: {country_name} ({country_code}) ---")
 
-            if not today_apps:
-                self.logger.warning(f"{category_name} - 今天无数据")
-                continue
+            for platform_key, platform_name, cat_map in platform_configs:
+                raw_year_apps: List[Dict] = []
 
-            if not yesterday_apps:
-                self.logger.warning(f"{category_name} - 对比日期无数据")
-                continue
+                for category_key, category_info in cat_map.items():
+                    category_name = category_info["name_cn"]
+                    apps = self.load_ranking_data(self.date, platform_key, category_key, country=country_code)
+                    if not apps:
+                        continue
 
-            new_apps = self.find_new_apps(today_apps, yesterday_apps)
+                    for app in apps:
+                        if self.is_released_in_target_year(app.get("release_date", "")):
+                            app_copy = dict(app)
+                            app_copy["platform"] = app_copy.get("platform") or platform_name
+                            app_copy["category"] = app_copy.get("category") or category_name
+                            raw_year_apps.append(app_copy)
 
-            # 过滤已分析的产品
-            if skip_analyzed:
-                new_apps = [app for app in new_apps if app.get("app_id") not in analyzed_apps]
+                merged_apps = self._merge_apps_by_id(raw_year_apps, country_code)
+                self.logger.info(
+                    f"[{country_name}] {platform_name} - 本年上架产品去重后共 {len(merged_apps)} 个"
+                )
+                all_new_apps.extend(merged_apps)
 
-            if new_apps:
-                self.logger.info(f"{category_name} - 发现 {len(new_apps)} 个新上榜产品")
-                all_new_apps.extend(new_apps)
-            else:
-                self.logger.info(f"{category_name} - 无新上榜产品")
+        # 默认按上架时间倒序排列（同日期按排名升序）
+        all_new_apps.sort(
+            key=lambda a: (a.get("release_date") or "", -(a.get("rank") or 9999)),
+            reverse=True
+        )
 
-        # 检测 Google Play
-        self.logger.info("检测 Google Play...")
-        for category_key, category_info in GOOGLE_PLAY_CATEGORIES.items():
-            category_name = category_info["name_cn"]
-
-            today_apps = self.load_ranking_data(self.date, "google_play", category_key)
-            yesterday_apps = self.load_ranking_data(compare_date, "google_play", category_key)
-
-            if not today_apps:
-                self.logger.warning(f"{category_name} - 今天无数据")
-                continue
-
-            if not yesterday_apps:
-                self.logger.warning(f"{category_name} - 对比日期无数据")
-                continue
-
-            new_apps = self.find_new_apps(today_apps, yesterday_apps)
-
-            # 过滤已分析的产品
-            if skip_analyzed:
-                new_apps = [app for app in new_apps if app.get("app_id") not in analyzed_apps]
-
-            if new_apps:
-                self.logger.info(f"{category_name} - 发现 {len(new_apps)} 个新上榜产品")
-                all_new_apps.extend(new_apps)
-            else:
-                self.logger.info(f"{category_name} - 无新上榜产品")
-
-        # 保存结果
         result = {
             "date": self.date,
-            "compare_date": compare_date,
+            "year": self.target_year,
             "total_count": len(all_new_apps),
             "new_apps": all_new_apps,
             "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -235,60 +188,31 @@ class NewAppDetector:
         output_file = os.path.join(DATA_DIR, "new_apps", f"{self.date}.json")
         if save_to_json(result, output_file):
             self.logger.info(f"结果已保存: {output_file}")
-            self.logger.info(f"识别完成，共 {len(all_new_apps)} 个新上榜产品")
         else:
             self.logger.error("结果保存失败")
 
         self.logger.info("=" * 60)
-        self.logger.info(f"识别完成，共发现 {len(all_new_apps)} 个新上榜产品")
+        self.logger.info(f"识别完成，共筛选出 {len(all_new_apps)} 个 {self.target_year} 年上架产品")
         self.logger.info("=" * 60)
 
         return result
 
     def run(self, force=False):
         """
-        运行识别器
-
-        Args:
-            force: 是否强制重新识别（不跳过已分析产品）
+        运行识别器（保留 force 参数以兼容旧调用方式）
         """
         start_time = datetime.now()
-
-        # 1. 查找对比日期
-        compare_date = self.find_compare_date(max_lookback_days=3)
-
-        if not compare_date:
-            self.logger.error("未找到可用的历史数据（向前3天内）")
-            self.logger.error("请先运行爬虫获取历史数据")
-            return
-
-        # 2. 检测新上榜产品
-        result = self.detect_all_platforms(compare_date, skip_analyzed=not force)
-
-        # 3. 更新已分析记录（如果不是force模式）
-        if not force and result["new_apps"]:
-            analyzed_apps = self.load_analyzed_apps()
-            new_app_ids = {app["app_id"] for app in result["new_apps"]}
-            analyzed_apps.update(new_app_ids)
-            self.save_analyzed_apps(analyzed_apps)
-            self.logger.info(f"已更新分析记录（共 {len(analyzed_apps)} 个产品）")
-
-        end_time = datetime.now()
-        duration = (end_time - start_time).total_seconds()
+        self.detect_all_platforms()
+        duration = (datetime.now() - start_time).total_seconds()
         self.logger.info(f"耗时: {duration:.1f} 秒")
 
 
 def update_new_apps_dates_json(date_str):
     """
-    更新new_apps/dates.json文件，添加新日期
-    
-    Args:
-        date_str: 日期字符串（YYYY-MM-DD）
+    更新 new_apps/dates.json 文件，添加新日期
     """
-    import json
     dates_file = os.path.join(DATA_DIR, "new_apps", "dates.json")
-    
-    # 读取现有的dates.json
+
     dates = []
     if os.path.exists(dates_file):
         try:
@@ -297,15 +221,12 @@ def update_new_apps_dates_json(date_str):
                 dates = data.get('dates', [])
         except Exception as e:
             print(f"读取new_apps/dates.json失败: {e}")
-    
-    # 添加新日期（如果不存在）
+
     if date_str not in dates:
-        dates.insert(0, date_str)  # 插入到最前面
-        # 限制只保留最近30天的数据
-        dates = dates[:30]
-        
-        # 保存dates.json
+        dates.insert(0, date_str)
+        dates = sorted(set(dates), reverse=True)[:30]
         try:
+            os.makedirs(os.path.dirname(dates_file), exist_ok=True)
             with open(dates_file, 'w', encoding='utf-8') as f:
                 json.dump({'dates': dates}, f, indent=2, ensure_ascii=False)
             print(f"✓ 已更新new_apps/dates.json，添加日期: {date_str}")
@@ -316,13 +237,12 @@ def update_new_apps_dates_json(date_str):
 def main():
     """主函数"""
     parser = argparse.ArgumentParser(
-        description="模块2：新上榜产品识别",
+        description="模块2：新产品识别（筛选本年上架产品）",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 使用示例:
-  python detector.py                    # 检测今天的新上榜产品
-  python detector.py --date 2026-02-12  # 检测指定日期
-  python detector.py --force            # 强制重新识别（不跳过已分析）
+  python detector.py                    # 识别今天榜单中本年上架的新产品
+  python detector.py --date 2026-10-30  # 识别指定日期
         """
     )
 
@@ -335,22 +255,18 @@ def main():
     parser.add_argument(
         "--force",
         action="store_true",
-        help="强制重新识别（不跳过已分析的产品）"
+        help="兼容保留参数"
     )
 
     args = parser.parse_args()
 
-    # 验证日期
     if args.date and not is_valid_date(args.date):
         print(f"错误: 无效的日期格式: {args.date}")
         print("请使用格式: YYYY-MM-DD")
         sys.exit(1)
 
-    # 创建识别器并运行
     detector = NewAppDetector(args.date)
     detector.run(force=args.force)
-    
-    # 更新new_apps/dates.json
     update_new_apps_dates_json(detector.date)
 
 

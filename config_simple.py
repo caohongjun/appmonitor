@@ -12,6 +12,11 @@ LOG_DIR = os.path.join(PROJECT_ROOT, "logs")
 
 # App Store 分类配置
 APP_STORE_CATEGORIES = {
+    "overall": {
+        "name_cn": "总体",
+        "name_en": "Overall",
+        "genre_id": None
+    },
     "health_fitness": {
         "name_cn": "健康与健身",
         "name_en": "Health & Fitness",
@@ -107,6 +112,10 @@ APP_STORE_CATEGORIES = {
 # Google Play 分类配置
 # category 值对应 facundoolano/google-play-scraper 的 constants.category
 GOOGLE_PLAY_CATEGORIES = {
+    "overall": {
+        "name_cn": "总体",
+        "name_en": "APPLICATION"
+    },
     "tools": {
         "name_cn": "工具",
         "name_en": "TOOLS"
@@ -212,6 +221,23 @@ GOOGLE_PLAY_CATEGORIES = {
         "name_en": "PARENTING"
     }
 }
+
+# 支持的国家/地区配置
+COUNTRIES = {
+    "us": {
+        "name_cn": "美国",
+        "lang": "en"
+    },
+    "jp": {
+        "name_cn": "日本",
+        "lang": "en"
+    },
+    "kr": {
+        "name_cn": "韩国",
+        "lang": "en"
+    }
+}
+DEFAULT_COUNTRY = "us"
 
 # 爬虫配置
 SCRAPER_CONFIG = {

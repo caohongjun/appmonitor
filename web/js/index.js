@@ -43,16 +43,6 @@ async function loadStats() {
             document.getElementById('module2-date').textContent = '暂无';
         }
 
-        // 加载模块3日期（最新AI分析日期）
-        const analyzedData = await loadJSON(`../data/analyzed_apps.json`);
-        if (analyzedData && analyzedData.last_updated) {
-            // last_updated 格式: "2026-02-19 09:34:13"，提取日期部分
-            const datePart = analyzedData.last_updated.split(' ')[0];
-            document.getElementById('module3-date').textContent = formatDate(datePart);
-        } else {
-            document.getElementById('module3-date').textContent = '暂无';
-        }
-
         // 获取最新一天的应用总数
         if (dates.length > 0) {
             const latestDate = dates[0];
@@ -83,33 +73,10 @@ async function loadStats() {
             document.getElementById('total-apps').textContent = totalApps;
         }
 
-        // 获取新上榜产品数（用最新可用检测日期的数据，当天未检测则回退到最近1天）
+        // 获取本年新产品数（用最新可用检测日期的数据，当天未检测则回退到最近1天）
         const newAppsData = latestNewAppsDate ? await loadJSON(`../data/new_apps/${latestNewAppsDate}.json`) : null;
-        console.log('新上榜产品数据:', newAppsData);
         if (newAppsData) {
             document.getElementById('new-apps').textContent = newAppsData.total_count || 0;
-        }
-
-        // 获取已分析产品数（统计实际的分析结果文件数量）
-        try {
-            const response = await fetch('../data/analysis');
-            const text = await response.text();
-            const dateMatches = text.match(/href="([0-9]{4}-[0-9]{2}-[0-9]{2})\/"/g) || [];
-            let totalAnalyzed = 0;
-            
-            for (const dateMatch of dateMatches) {
-                const date = dateMatch.match(/([0-9]{4}-[0-9]{2}-[0-9]{2})/)[1];
-                const dateResponse = await fetch(`../data/analysis/${date}`);
-                const dateText = await dateResponse.text();
-                const jsonMatches = dateText.match(/href="([^"]+\.json)"/g) || [];
-                totalAnalyzed += jsonMatches.length;
-            }
-            
-            document.getElementById('analyzed-apps').textContent = totalAnalyzed;
-            console.log('已分析产品数（实际文件）:', totalAnalyzed);
-        } catch (e) {
-            console.error('统计已分析产品数失败:', e);
-            document.getElementById('analyzed-apps').textContent = '0';
         }
 
     } catch (error) {

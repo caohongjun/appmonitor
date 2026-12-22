@@ -8,6 +8,12 @@
 # 文档: https://rss.applemarketingtools.com/
 
 APP_STORE_CATEGORIES = {
+    "总体": {
+        "name_cn": "总体",
+        "name_en": "Overall",
+        "genre_id": None,
+        "url": "https://itunes.apple.com/us/rss/topfreeapplications/limit=100/json"
+    },
     "健康与健身": {
         "name_cn": "健康与健身",
         "name_en": "Health & Fitness",
@@ -123,6 +129,11 @@ APP_STORE_CATEGORIES = {
 # 文档: https://developers.google.com/android-publisher/api-ref/rest/v3/applications
 
 GOOGLE_PLAY_CATEGORIES = {
+    "总体": {
+        "name_cn": "总体",
+        "name_en": "Overall",
+        "category_id": "APPLICATION"
+    },
     "工具": {
         "name_cn": "工具",
         "name_en": "Tools",

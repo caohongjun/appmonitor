@@ -35,18 +35,21 @@ class AppStoreScraper:
         self.base_url = "https://itunes.apple.com"
         self.logger = logger or logging.getLogger(__name__)
 
-    def scrape_category(self, category_id: str, category_name: str) -> List[Dict]:
+    def scrape_category(self, category_id: Optional[str], category_name: str) -> List[Dict]:
         """
         爬取指定分类的榜单
 
         Args:
-            category_id: 分类ID（genre_id）
+            category_id: 分类ID（genre_id），为空/None 时爬取总体榜
             category_name: 分类名称（中文）
 
         Returns:
             List[Dict]: 应用列表
         """
-        url = f"{self.base_url}/{self.country}/rss/topfreeapplications/limit={self.limit}/genre={category_id}/json"
+        if category_id:
+            url = f"{self.base_url}/{self.country}/rss/topfreeapplications/limit={self.limit}/genre={category_id}/json"
+        else:
+            url = f"{self.base_url}/{self.country}/rss/topfreeapplications/limit={self.limit}/json"
 
         try:
             self.logger.info(f"正在爬取 App Store - {category_name}...")
@@ -213,8 +216,8 @@ class AppStoreScraper:
                 batch_ids = itunes_ids[i:i + batch_size]
                 ids_str = ",".join(batch_ids)
 
-                # 调用iTunes Search API
-                lookup_url = f"https://itunes.apple.com/lookup?id={ids_str}"
+                # 调用iTunes Search API（带上 country 确保非美区应用可查到详情）
+                lookup_url = f"https://itunes.apple.com/lookup?id={ids_str}&country={self.country}"
                 response = session.get(lookup_url, timeout=self.timeout)
 
                 if response.status_code == 200:
