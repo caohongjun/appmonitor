@@ -113,7 +113,7 @@ async function scraperInit() {
 }
 
 // 加载数据
-async function scraperLoadData() {
+async function scraperLoadData(allowFallback = true) {
     try {
         const countryPrefix = scraperCurrentCountry === 'us' ? '' : `${scraperCurrentCountry}/`;
         const url = `../data/raw/${scraperCurrentDate}/${countryPrefix}${scraperCurrentPlatform}/${scraperCurrentCategory}.json`;
@@ -123,10 +123,22 @@ async function scraperLoadData() {
         if (data && data.apps) {
             currentApps = data.apps;
             renderApps();
-        } else {
-            currentApps = [];
-            renderApps();
+            return;
         }
+
+        // 历史日期暂无 overall.json 时，自动回退到该平台首个细分分类
+        if (allowFallback && scraperCurrentCategory === 'overall') {
+            const keys = Object.keys(scraperCategories[scraperCurrentPlatform]);
+            if (keys.length > 1) {
+                scraperCurrentCategory = keys[1];
+                updateCategoryTabs();
+                await scraperLoadData(false);
+                return;
+            }
+        }
+
+        currentApps = [];
+        renderApps();
     } catch (error) {
         console.error('加载数据失败:', error);
         currentApps = [];
