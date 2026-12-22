@@ -108,3 +108,26 @@ function showToast(message, type = 'info') {
         }, 300);
     }, 3000);
 }
+
+// 复制应用名称到剪贴板
+async function copyAppName(name) {
+    if (!name) return;
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(name);
+        } else {
+            const textarea = document.createElement('textarea');
+            textarea.value = name;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+        }
+        showToast(`已复制: ${name}`, 'success');
+    } catch (error) {
+        console.error('复制失败:', error);
+        showToast('复制失败，请手动复制', 'error');
+    }
+}

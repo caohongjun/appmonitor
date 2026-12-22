@@ -417,7 +417,7 @@ function renderDetectorTable(platformName, countryName, targetYear) {
                                      onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22><rect width=%2240%22 height=%2240%22 fill=%22%23ddd%22/></svg>'">
                             </td>
                             <td>
-                                <div class="app-name">${app.name}</div>
+                                <div class="app-name clickable" onclick="copyAppName(this.textContent.trim())" title="点击复制应用名称">${app.name}</div>
                             </td>
                             <td><span class="app-category">${app.category || '-'}</span></td>
                             <td><div class="app-developer">${app.developer || '-'}</div></td>
