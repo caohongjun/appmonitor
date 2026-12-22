@@ -226,8 +226,8 @@ function sortAppsTable(column) {
             return scraperCurrentSort.order === 'asc' ? dateA - dateB : dateB - dateA;
         }
 
-        // 数字比较（用于排名）
-        if (column === 'rank') {
+        // 数字比较（用于排名、评价数）
+        if (column === 'rank' || column === 'rating_count') {
             const numA = Number(valueA) || 0;
             const numB = Number(valueB) || 0;
             return scraperCurrentSort.order === 'asc' ? numA - numB : numB - numA;
@@ -282,7 +282,7 @@ function renderApps() {
                         <th>开发者</th>
                         <th class="sortable" onclick="sortAppsTable('release_date')">上架时间${sortIndicator('release_date')}</th>
                         <th>评分</th>
-                        <th>评价数</th>
+                        <th class="sortable" onclick="sortAppsTable('rating_count')">评价数${sortIndicator('rating_count')}</th>
                         <th>链接</th>
                     </tr>
                 </thead>
