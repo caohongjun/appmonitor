@@ -3,9 +3,11 @@
 let currentDate = getQueryParam('date') || getTodayString();
 let currentPlatform = 'app_store';
 let currentCountry = 'us';
+let currentCategory = '';
+let availableCategories = [];
 let allNewApps = []; // 存储所选日期的新产品数据
 let currentSort = { column: 'release_date', order: 'desc' }; // 默认按上架时间倒序
-let filteredApps = []; // 当前平台和国家筛选后的应用数据
+let filteredApps = []; // 当前平台、国家和分类筛选后的应用数据
 
 const platformNames = {
     'app_store': 'App Store',
@@ -161,9 +163,54 @@ function normalizeYearApps(apps, targetYear) {
         const ordered = item._cats.includes('总体') ? [...specific, '总体'] : specific;
         return {
             ...item,
+            categories: ordered,
             category: ordered.length > 0 ? ordered.join('、') : (item.category || '-')
         };
     });
+}
+
+// 渲染有数据的分类筛选器
+function renderCategoryTabs(categoryCounts) {
+    const container = document.getElementById('categoryTabs');
+    if (!container) return;
+
+    if (availableCategories.length === 0) {
+        container.innerHTML = '';
+        container.style.display = 'none';
+        return;
+    }
+
+    container.style.display = 'flex';
+    container.innerHTML = availableCategories.map(cat => `
+        <div class="tab ${cat === currentCategory ? 'active' : ''}" data-category="${cat}">
+            ${cat} (${categoryCounts[cat] || 0})
+        </div>
+    `).join('');
+
+    container.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            currentCategory = tab.dataset.category;
+            container.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            filterAndRenderByCategory();
+        });
+    });
+}
+
+// 按当前分类筛选并渲染表格
+function filterAndRenderByCategory() {
+    const platformName = platformNames[currentPlatform];
+    const countryName = countryNames[currentCountry] || currentCountry;
+    const targetYear = currentDate.slice(0, 4);
+
+    filteredApps = allNewApps.filter(app =>
+        Array.isArray(app.categories)
+            ? app.categories.includes(currentCategory)
+            : (app.category || '').split('、').includes(currentCategory)
+    );
+
+    applyDetectorSort();
+    renderDetectorTable(platformName, countryName, targetYear);
 }
 
 // 加载数据：读取当天该国家、该商店的全部分类榜单，筛出本年上架产品
@@ -195,6 +242,9 @@ async function loadData() {
         if (loaded.length === 0) {
             allNewApps = [];
             filteredApps = [];
+            availableCategories = [];
+            currentCategory = '';
+            renderCategoryTabs({});
             content.innerHTML = `<p style="color: #6b7280; padding: 40px; text-align: center;">该日期暂无 ${platformName} · ${countryName} 的榜单数据</p>`;
             return;
         }
@@ -212,16 +262,41 @@ async function loadData() {
         });
 
         allNewApps = normalizeYearApps(apps, targetYear);
-        filteredApps = allNewApps.slice();
 
-        if (filteredApps.length === 0) {
+        if (allNewApps.length === 0) {
+            filteredApps = [];
+            availableCategories = [];
+            currentCategory = '';
+            renderCategoryTabs({});
             content.innerHTML = `<p style="color: #6b7280; padding: 40px; text-align: center;">🎉 ${platformName} · ${countryName} 暂无 ${targetYear} 年上架的新产品</p>`;
             return;
         }
 
+        // 统计有数据的分类
+        const categoryCounts = {};
+        allNewApps.forEach(app => {
+            const cats = Array.isArray(app.categories) ? app.categories : [];
+            cats.forEach(cat => {
+                if (cat) {
+                    categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+                }
+            });
+        });
+        availableCategories = Object.keys(categoryCounts);
+
+        // 默认选中「游戏」；若「游戏」无数据，则随机默认一个有数据的分类
+        if (availableCategories.includes('游戏')) {
+            currentCategory = '游戏';
+        } else if (availableCategories.length > 0) {
+            const randomIndex = Math.floor(Math.random() * availableCategories.length);
+            currentCategory = availableCategories[randomIndex];
+        } else {
+            currentCategory = '';
+        }
+
+        renderCategoryTabs(categoryCounts);
         currentSort = { column: 'release_date', order: 'desc' };
-        applyDetectorSort();
-        renderDetectorTable(platformName, countryName, targetYear);
+        filterAndRenderByCategory();
     } catch (error) {
         content.innerHTML = '<p style="color: red; padding: 20px;">加载失败，请检查数据文件</p>';
         console.error('加载数据失败:', error);
@@ -316,7 +391,7 @@ function renderDetectorTable(platformName, countryName, targetYear) {
 
     const html = `
         <div class="data-table">
-            <h4>${platformName} · ${countryName} - ${targetYear}年新产品 (${filteredApps.length}个)</h4>
+            <h4>${platformName} · ${countryName}${currentCategory ? ` · ${currentCategory}` : ''} - ${targetYear}年新产品 (${filteredApps.length}个)</h4>
             <table>
                 <thead>
                     <tr>
