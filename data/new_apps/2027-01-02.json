@@ -1,0 +1,27 @@
+{
+  "date": "2027-01-02",
+  "year": "2027",
+  "total_count": 1,
+  "new_apps": [
+    {
+      "platform": "App Store",
+      "category": "天气",
+      "app_id": "com.deokyong.todayweather",
+      "itunes_id": "6853167800",
+      "rank": 75,
+      "name": "오늘의 날씨 - 옷차림 아바타",
+      "developer": "Deokyong Han",
+      "store_url": "https://apps.apple.com/kr/app/%EC%98%A4%EB%8A%98%EC%9D%98-%EB%82%A0%EC%94%A8-%EC%98%B7%EC%B0%A8%EB%A6%BC-%EC%95%84%EB%B0%94%ED%83%80/id6853167800?uo=4",
+      "icon_url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/59/be/0f/59be0f61-18f3-ef7f-e779-ca18b02180ac/AppIcon-0-0-1x_U007epad-0-1-85-220.png/100x100bb.png",
+      "release_date": "2027/01/01",
+      "rating": 0,
+      "rating_count": 0,
+      "timestamp": "2027-01-02 04:05:30",
+      "country": "kr",
+      "categories": [
+        "天气"
+      ]
+    }
+  ],
+  "generated_at": "2027-01-02 04:10:27"
+}
